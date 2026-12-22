@@ -5,7 +5,7 @@ const SHOP = {
   whatsapp: '',   // with country code, digits only, e.g. '97798XXXXXXXX'. Empty = no WhatsApp button.
   delivery: '',   // e.g. 'Kathmandu valley 1-2 days, Rs 100. Outside 3-5 days, Rs 150.'
   payment: '',    // e.g. 'Cash on delivery, eSewa, Khalti'
-  siteUrl: 'https://thecodinzombie.github.io/offday-store',    // your web address once online, e.g. 'https://offday.example'. Then run: node build.mjs
+  siteUrl: 'https://somanshujain.github.io/offday-store',    // your web address once online, e.g. 'https://offday.example'. Then run: node build.mjs
 }
 
 // price: a number, e.g. 2490        sizes: what you have in stock, e.g. ['S','M']
