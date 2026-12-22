@@ -36,18 +36,19 @@ function wireChat(box, text) {
   }
 }
 
-/* Rail */
-const hanger = p => `<span class="garment"><img src="${esc(p.hanger || p.photos[0])}" alt="${esc(label(p))}"></span>`
+/* Rail: only pieces with a hanger picture; the grid below shows everything */
+const onRail = products.filter(p => p.hanger)
+const hanger = p => `<span class="garment${p.hanger ? '' : ' photo'}"><img src="${esc(p.hanger || p.photos[0])}" alt="${esc(label(p))}"></span>`
 function positionText() {
-  const n = products.length
+  const n = onRail.length
   el('position').textContent = n > 2 ? `Showing ${start + 1} and ${(start + 1) % n + 1} of ${n} · Swipe` : ''
 }
 function render() {
   sync()
-  rail.classList.toggle('fits', products.length <= 4)
-  rail.classList.toggle('pair', products.length <= 2)
-  rail.innerHTML = products.map((_, k) => {
-    const p = products[(start + k) % products.length], on = saved.includes(p.id)
+  rail.classList.toggle('fits', onRail.length <= 4)
+  rail.classList.toggle('pair', onRail.length <= 2)
+  rail.innerHTML = onRail.map((_, k) => {
+    const p = onRail[(start + k) % onRail.length], on = saved.includes(p.id)
     return `<article data-id="${p.id}"><button onclick="spot('${p.id}')">${hanger(p)}<small>${esc(p.color)}</small></button><div class="row"><button onclick="spot('${p.id}')"><h3>${esc(p.name)}</h3></button><button class="heart" aria-label="Save ${esc(label(p))}" aria-pressed="${on}" onclick="toggleSaved('${p.id}')">${on ? '♥' : '♡'}</button></div><p>${priceText(p)}</p></article>`
   }).join('') + '<button id="prev" aria-label="Previous" onclick="move(-1)">‹</button><button id="next" aria-label="Next" onclick="move(1)">›</button>'
   positionText()
@@ -57,7 +58,7 @@ function move(n) {
   if (cards.length <= 2) return
   const focus = document.activeElement?.id
   rail.classList.remove('intro')
-  start = (start + n + products.length) % products.length
+  start = (start + n + onRail.length) % onRail.length
   rail.insertBefore(n > 0 ? cards[0] : cards[cards.length - 1], n > 0 ? el('prev') : cards[0])
   positionText()
   if (focus === 'prev' || focus === 'next') el(focus).focus({ preventScroll: true })
@@ -80,6 +81,7 @@ function toggleSaved(id) {
   saved = saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id]
   sync()
   const heart = rail.querySelector(`[data-id="${id}"] .heart`)
+  if (!heart) return
   heart.setAttribute('aria-pressed', saved.includes(id))
   heart.textContent = saved.includes(id) ? '♥' : '♡'
 }
@@ -113,8 +115,9 @@ function choose(size) { chosen = size; stageControls(); stage.querySelector('.co
 function switchTo(id) {
   current = byId(id)
   if (!sizesFor(current).includes(chosen)) chosen = ''
+  if (!current.hanger) { openPhoto(); return }
   const img = stage.querySelector('.hero>.garment img')
-  img.src = current.hanger || current.photos[0]; img.alt = label(current)
+  img.src = current.hanger; img.alt = label(current)
   stageControls()
 }
 function closeStage() { stage.close(); stage.inert = false; if (source) source.style.visibility = '' }

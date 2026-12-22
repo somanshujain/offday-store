@@ -12,6 +12,7 @@ const SHOP = {
 // chest: flat width in cm for each size, e.g. {S: 50, M: 53}. Turns on the fit helper.
 // photos: your real photos, saved in the img folder      show: false hides the product
 // After adding or showing a product, run: node build.mjs   (it makes the page behind "Share this piece")
+// hanger: AI picture for the rail. Leave '' and the product shows with its real photo further down.
 // group: products with the same group are colours of the same piece
 const PRODUCTS = [
   { id: 'fur-coat-red', group: 'fur', name: 'Fur Coat', color: 'Red', price: null, sizes: null, chest: null, soldOut: false, show: true,
@@ -23,17 +24,31 @@ const PRODUCTS = [
   { id: 'fur-coat-black', group: 'fur', name: 'Fur Coat', color: 'Black', price: null, sizes: null, chest: null, soldOut: false, show: true,
     text: 'Cable-knit sleeves, a plush contrast collar and a deep ribbed hem.',
     photos: ['img/collar-black.jpg'], hanger: 'img/collar-black-hanger.jpg', mannequin: 'img/collar-black-mannequin.jpg' },
+  { id: 'long-coat-brown', group: 'long-coat', name: 'Long Coat with Fur Collar', color: 'Brown', price: null, sizes: null, chest: null, soldOut: false, show: true,
+    text: 'A long buttoned coat with a plush collar and a matching tie belt.',
+    photos: ['img/coat-brown.jpg'], hanger: '', mannequin: '' },
+  { id: 'fur-coat-grey', group: 'fur', name: 'Fur Coat', color: 'Grey', price: null, sizes: null, chest: null, soldOut: false, show: true,
+    text: 'Cable-knit sleeves, a plush contrast collar and a deep ribbed hem.',
+    photos: ['img/collar-grey.jpg'], hanger: '', mannequin: '' },
   { id: 'polo-set-green', group: 'polo', name: 'Polo Knit Set', color: 'Forest green', price: null, sizes: null, chest: null, soldOut: false, show: true,
     text: 'An open-collar knit top paired with matching rib-waist shorts.',
     photos: ['img/polo-green.jpg'], hanger: 'img/polo-green-hanger.jpg', mannequin: 'img/polo-green-mannequin.jpg' },
-
-  // Hidden until each has a real, full-size photo: save it in img, add it to photos, then set show: true.
-  { id: 'rollneck-ivory', group: 'rollneck', name: 'Rollneck Knit', color: 'Ivory', price: null, sizes: null, chest: null, soldOut: false, show: false,
-    text: 'A long-sleeved knit with a high folded neck.', photos: [], hanger: 'img/rollneck-ivory-hanger.jpg', mannequin: 'img/rollneck-ivory-mannequin.jpg' },
-  { id: 'rollneck-blue', group: 'rollneck', name: 'Rollneck Knit', color: 'Blue', price: null, sizes: null, chest: null, soldOut: false, show: false,
-    text: 'A long-sleeved knit with a high folded neck.', photos: [], hanger: 'img/rollneck-blue-hanger.jpg', mannequin: 'img/rollneck-blue-mannequin.jpg' },
-  { id: 'polo-set-charcoal', group: 'polo', name: 'Polo Knit Set', color: 'Charcoal', price: null, sizes: null, chest: null, soldOut: false, show: false,
-    text: 'A collared knit with matching shorts.', photos: [], hanger: 'img/polo-charcoal-hanger.jpg', mannequin: 'img/polo-charcoal-mannequin.jpg' },
-  { id: 'lounge-set-oatmeal', group: 'lounge', name: 'Lounge Set', color: 'Oatmeal', price: null, sizes: null, chest: null, soldOut: false, show: false,
-    text: 'A long-sleeved top with matching wide-leg trousers.', photos: [], hanger: 'img/lounge-oatmeal-hanger.jpg', mannequin: 'img/lounge-oatmeal-mannequin.jpg' },
+  { id: 'polo-set-charcoal', group: 'polo', name: 'Polo Knit Set', color: 'Charcoal', price: null, sizes: null, chest: null, soldOut: false, show: true,
+    text: 'An open-collar knit top paired with matching rib-waist shorts.',
+    photos: ['img/polo-charcoal.jpg'], hanger: '', mannequin: '' },
+  { id: 'rollneck-ivory', group: 'rollneck', name: 'Rollneck Knit', color: 'Ivory', price: null, sizes: null, chest: null, soldOut: false, show: true,
+    text: 'A long-sleeved knit with a high folded neck.',
+    photos: ['img/rollneck-ivory.jpg', 'img/rollneck-ivory-2.jpg'], hanger: 'img/rollneck-ivory-hanger.jpg', mannequin: 'img/rollneck-ivory-mannequin.jpg' },
+  { id: 'rollneck-blue', group: 'rollneck', name: 'Rollneck Knit', color: 'Blue', price: null, sizes: null, chest: null, soldOut: false, show: true,
+    text: 'A long-sleeved knit with a high folded neck.',
+    photos: ['img/rollneck-blue.jpg'], hanger: 'img/rollneck-blue-hanger.jpg', mannequin: 'img/rollneck-blue-mannequin.jpg' },
+  { id: 'lounge-set-oatmeal', group: 'lounge', name: 'Lounge Set', color: 'Oatmeal', price: null, sizes: null, chest: null, soldOut: false, show: true,
+    text: 'A waffle-knit top with wide sleeves and matching wide-leg trousers.',
+    photos: ['img/lounge-oatmeal.jpg'], hanger: '', mannequin: '' },
+  { id: 'lounge-set-grey', group: 'lounge', name: 'Lounge Set', color: 'Grey', price: null, sizes: null, chest: null, soldOut: false, show: true,
+    text: 'A waffle-knit top with wide sleeves and matching wide-leg trousers.',
+    photos: ['img/lounge-grey.jpg'], hanger: '', mannequin: '' },
+  { id: 'trousers-cream', group: 'trousers', name: 'Wide-Leg Trousers', color: 'Cream', price: null, sizes: null, chest: null, soldOut: false, show: true,
+    text: 'Textured wide-leg trousers with a drawstring waist.',
+    photos: ['img/trousers-cream.jpg', 'img/trousers-cream-2.jpg'], hanger: '', mannequin: '' },
 ]
