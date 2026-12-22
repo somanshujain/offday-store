@@ -20,8 +20,11 @@ const tags = (title, text, image, path) => `<title>${esc(title)}</title>
 const live = visibleProducts(PRODUCTS)
 if (!live.length) throw new Error('No visible products: each needs show: true and at least one photo')
 mkdirSync(at('p/'), { recursive: true })
+// Links shared before a rename keep working.
+const RENAMED = { 'fur-coat-red': 'fur-collar-knit-red', 'fur-coat-black': 'fur-collar-knit-black', 'fur-coat-grey': 'fur-collar-knit-grey', 'long-coat-brown': 'fur-coat-brown' }
 // Hidden products get no page. A page made earlier stays, and the shop opens normally from it.
-for (const p of live) writeFileSync(at(`p/${p.id}.html`), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+const pages = live.flatMap(p => [p.id, ...Object.keys(RENAMED).filter(old => RENAMED[old] === p.id)].map(file => [file, p]))
+for (const [file, p] of pages) writeFileSync(at(`p/${file}.html`), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${tags(label(p) + ' | Offday', p.text || 'Delivery across Nepal.', p.photos[0], `p/${p.id}.html`)}
 <script>location.replace('../index.html?p=${p.id}')</script>
 <h1>${esc(label(p))}</h1><p>${esc(p.text)}</p><img src="../${esc(p.photos[0])}" alt="${esc(label(p))}" width="320"><p><a href="../index.html?p=${p.id}">Open in the Offday shop</a></p></html>

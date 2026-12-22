@@ -185,7 +185,7 @@ const factLines = () => [['Delivery', SHOP.delivery], ['Payment', SHOP.payment]]
 /* Product details */
 function detail(id, size = '') {
   const p = byId(id), colours = coloursOf(p)
-  const views = [...p.photos.map((src, k) => ({ src, name: p.photos.length > 1 ? 'Photo ' + (k + 1) : 'Real photo' })), ...(p.mannequin ? [{ src: p.mannequin, name: 'AI mannequin', ai: true }] : [])]
+  const views = [...p.photos.map((src, k) => src.includes('-studio') ? { src, name: k ? 'Photo ' + (k + 1) : 'Photo', studio: true } : { src, name: 'Original' }), ...(p.mannequin ? [{ src: p.mannequin, name: 'AI mannequin', ai: true }] : [])]
   const chest = stockedChest(p)
   let picked = size
   show('Winter edit', `${views.length > 1 ? '<div class="row tabs">' + views.map(v => `<button>${v.name}</button>`).join('') + '</div>' : ''}
@@ -204,7 +204,7 @@ function detail(id, size = '') {
   const view = n => {
     zoom.classList.remove('magnify'); zoom.setAttribute('aria-pressed', 'false')
     img.src = views[n].src; pick('.tabs', n)
-    get('#hint').textContent = views[n].ai ? 'Made with AI to show the shape. Check the real photo.' : 'Our own photo · Tap to zoom'
+    get('#hint').textContent = views[n].ai ? 'Made with AI to show the shape. Check the real photo.' : views[n].studio ? 'Our own photo on a clean background · Tap to zoom' : 'Our own photo, exactly as taken · Tap to zoom'
   }
   const ask = () => { const text = askMessage(p, picked); get('#chat').innerHTML = chatButtons(text, !p.soldOut); wireChat(get('#chat'), text) }
   const setSize = n => { picked = sizesFor(p)[n] || ''; pick('#choices', n); if (get('#put')) get('#put').textContent = 'Add to bag'; ask() }
