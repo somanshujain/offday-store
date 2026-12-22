@@ -108,7 +108,8 @@ function stageControls() {
   const p = current
   stage.querySelector('.controls').innerHTML = `<h2>${esc(p.name)}</h2><p>${esc([p.color, priceText(p)].filter(Boolean).join(' · '))}</p>` +
     (p.soldOut ? '' : `<small>${p.sizes?.length ? 'Size' : 'Your usual size'}</small><div class="row">${sizesFor(p).map(s => `<button aria-pressed="${s === chosen}" class="${s === chosen ? 'selected' : ''}" onclick="choose('${esc(s)}')">${esc(s)}</button>`).join('')}</div><button class="cta" id="quick" onclick="quickAdd()">Add to bag</button>`) +
-    '<button onclick="openPhoto()">See real photos &amp; details</button>'
+    `<div class="strip">${strip(viewsOf(p))}</div><button onclick="openPhoto()">See all photos &amp; details</button>`
+  stage.querySelectorAll('.strip button').forEach((b, k) => { b.onclick = () => openPhoto(k) })
   stage.querySelectorAll('.options button').forEach(b => b.classList.toggle('active', b.dataset.c === p.id))
 }
 function choose(size) { chosen = size; stageControls(); stage.querySelector('.controls .selected').focus() }
@@ -121,7 +122,7 @@ function switchTo(id) {
   stageControls()
 }
 function closeStage() { stage.close(); stage.inert = false; if (source) source.style.visibility = '' }
-function openPhoto() { closeStage(); detail(current.id, chosen) }
+function openPhoto(first) { closeStage(); detail(current.id, chosen, first) }
 function quickAdd() { if (!chosen) { el('quick').textContent = 'Choose a size first'; return } closeStage(); add(current.id, chosen) }
 async function returnPiece() {
   if (stage.className) return
@@ -182,14 +183,25 @@ function openBag() {
 }
 const factLines = () => [['Delivery', SHOP.delivery], ['Payment', SHOP.payment]].filter(f => f[1]).map(f => `<p><b>${f[0]}:</b> ${esc(f[1])}</p>`).join('')
 
+/* Every picture of a piece: front, mannequin, close-ups, then the untouched photo */
+function viewsOf(p) {
+  const real = p.photos.map((src, k) => ({ src, name: k ? 'Photo ' + (k + 1) : 'Front', hint: 'Our own photo on a clean background' }))
+  const studio = real.filter(v => v.src.includes('-studio'))
+  const plain = p.photos.filter(src => !src.includes('-studio')).map(src => ({ src, name: 'Original', hint: 'Our own photo, exactly as taken' }))
+  const mannequin = p.mannequin ? [{ src: p.mannequin, name: 'Mannequin', hint: 'Mannequin picture made with AI to show the shape. Check the real photos' }] : []
+  const closeups = Object.entries(p.closeups || {}).map(([name, src]) => ({ src, name, hint: 'From our own photo' }))
+  return [...studio.slice(0, 1), ...mannequin, ...closeups, ...studio.slice(1), ...plain]
+}
+const strip = views => views.map(v => `<button aria-label="${esc(v.name)}"><img src="${esc(v.src)}" alt="">${esc(v.name)}</button>`).join('')
+
 /* Product details */
-function detail(id, size = '') {
+function detail(id, size = '', first = 0) {
   const p = byId(id), colours = coloursOf(p)
-  const views = [...p.photos.map((src, k) => src.includes('-studio') ? { src, name: k ? 'Photo ' + (k + 1) : 'Photo', studio: true } : { src, name: 'Original' }), ...(p.mannequin ? [{ src: p.mannequin, name: 'AI mannequin', ai: true }] : [])]
+  const views = viewsOf(p)
   const chest = stockedChest(p)
   let picked = size
-  show('Winter edit', `${views.length > 1 ? '<div class="row tabs">' + views.map(v => `<button>${v.name}</button>`).join('') + '</div>' : ''}
-  <button id="inspect" aria-label="Zoom photo" aria-pressed="false"><img alt="${esc(label(p))}"></button><div id="hint"></div>
+  show('Winter edit', `<button id="inspect" aria-label="Zoom photo" aria-pressed="false"><img alt="${esc(label(p))}"></button><div id="hint" aria-live="polite"></div>
+  ${views.length > 1 ? '<div class="strip">' + strip(views) + '</div>' : ''}
   <h2>${esc(p.name)}</h2><div class="row"><span>${esc(p.color)}</span><b>${priceText(p)}</b></div>
   ${colours.length > 1 ? '<div class="row" id="colors">' + colours.map(c => `<button class="${c.id === id ? 'selected' : ''}" aria-pressed="${c.id === id}">${esc(c.color)}</button>`).join('') + '</div>' : ''}
   <p>${esc(p.text)}</p>
@@ -203,18 +215,18 @@ function detail(id, size = '') {
   const click = (box, fn) => get(box)?.querySelectorAll('button').forEach((b, k) => { b.onclick = () => fn(k) })
   const view = n => {
     zoom.classList.remove('magnify'); zoom.setAttribute('aria-pressed', 'false')
-    img.src = views[n].src; pick('.tabs', n)
-    get('#hint').textContent = views[n].ai ? 'Made with AI to show the shape. Check the real photo.' : views[n].studio ? 'Our own photo on a clean background · Tap to zoom' : 'Our own photo, exactly as taken · Tap to zoom'
+    img.src = views[n].src; img.alt = `${label(p)}, ${views[n].name}`; pick('.strip', n)
+    get('#hint').textContent = views[n].hint + ' · Tap to zoom'
   }
   const ask = () => { const text = askMessage(p, picked); get('#chat').innerHTML = chatButtons(text, !p.soldOut); wireChat(get('#chat'), text) }
   const setSize = n => { picked = sizesFor(p)[n] || ''; pick('#choices', n); if (get('#put')) get('#put').textContent = 'Add to bag'; ask() }
   const saveText = () => { get('#save').textContent = saved.includes(id) ? '♥ Saved' : '♡ Save' }
-  click('.tabs', view); click('#colors', k => detail(colours[k].id, sizesFor(colours[k]).includes(picked) ? picked : '')); click('#choices', setSize)
+  click('.strip', view); click('#colors', k => detail(colours[k].id, sizesFor(colours[k]).includes(picked) ? picked : '')); click('#choices', setSize)
   if (get('#put')) get('#put').onclick = () => { if (picked) add(id, picked); else get('#put').textContent = 'Choose a size first' }
   if (get('#cm')) get('#cm').oninput = e => { get('#fit').textContent = +e.target.value > 0 ? closestSize(chest, +e.target.value) : '' }
   get('#save').onclick = () => { toggleSaved(id); saveText() }
   get('#share').onclick = () => share(p, get('#share'))
-  wireZoom(zoom, img); view(0); saveText(); setSize(sizesFor(p).indexOf(size))
+  wireZoom(zoom, img); view(first); saveText(); setSize(sizesFor(p).indexOf(size))
 }
 async function share(p, button) {
   const url = new URL(`p/${p.id}.html`, location.href).href

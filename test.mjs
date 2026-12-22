@@ -28,6 +28,6 @@ assert.equal(t.stockedChest({ chest: null }), null)
 assert.equal(new Set(t.PRODUCTS.map(p => p.id)).size, t.PRODUCTS.length, 'product ids must be unique')
 for (const p of t.PRODUCTS) {
   assert.match(p.id, /^[a-z0-9-]+$/, 'bad id ' + p.id)
-  for (const f of [...p.photos, p.hanger, p.mannequin].filter(Boolean)) readFileSync(new URL(f, import.meta.url))
+  for (const f of [...p.photos, p.hanger, p.mannequin, ...Object.values(p.closeups || {})].filter(Boolean)) readFileSync(new URL(f, import.meta.url))
 }
 console.log('All checks passed')
