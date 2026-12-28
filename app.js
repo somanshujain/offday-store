@@ -193,7 +193,7 @@ const factLines = () => [['Delivery', SHOP.delivery], ['Payment', SHOP.payment]]
 /* Every picture of a piece: the main picture, then the real photo, mannequin, close-ups and the untouched photo */
 function viewsOf(p) {
   const is = kind => p.photos.filter(src => src.includes(kind))
-  const styled = is('-styled').map(src => ({ src, name: 'Styled', hint: 'Styled picture from our Instagram. See the real photo next' }))
+  const styled = is('-styled').map(src => ({ src, name: 'Styled', hint: p.photos.length > 1 ? 'Styled picture from our Instagram. See the real photo next' : 'Styled picture from our Instagram. Ask us for a real photo' }))
   const studio = is('-studio').map((src, k) => ({ src, name: k ? 'Real photo ' + (k + 1) : 'Real photo', hint: 'Our own photo on a clean background' }))
   const plain = p.photos.filter(src => !/-(styled|studio)/.test(src)).map(src => ({ src, name: 'Original', hint: 'Our own photo, exactly as taken' }))
   const mannequin = p.mannequin ? [{ src: p.mannequin, name: 'Mannequin', hint: 'Mannequin picture made with AI to show the shape. Check the real photos' }] : []
