@@ -1,6 +1,7 @@
 // Run after adding a product or setting siteUrl: node build.mjs
 // Makes p/<id>.html so links shared in WhatsApp and Instagram show the right photo and name.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import vm from 'node:vm'
 const at = f => new URL(f, import.meta.url)
 const read = f => readFileSync(at(f), 'utf8')
@@ -31,7 +32,10 @@ ${tags(label(p) + ' | Offday', p.text || 'Delivery across Nepal.', p.photos[0], 
 `)
 const html = read('index.html'), marked = /<!--tags-->[\s\S]*?<!--\/tags-->/
 if (!marked.test(html)) throw new Error('index.html lost its <!--tags--> markers')
-writeFileSync(at('index.html'), html.replace(marked, () => `<!--tags-->\n${tags('Offday | Winter Edit', 'Soft knits and warm layers. Delivery across Nepal.', live[0].photos[0], '')}\n<!--/tags-->`))
+// Each release gets a new address for its files, so phones never mix an old copy with a new one.
+const version = f => createHash('sha1').update(read(f).replace(/\r/g, '')).digest('hex').slice(0, 8)
+const fresh = html.replace(/(src|href)="(style\.css|shop\.js|order\.js|app\.js)(\?v=\w+)?"/g, (_, a, f) => `${a}="${f}?v=${version(f)}"`)
+writeFileSync(at('index.html'), fresh.replace(marked, () => `<!--tags-->\n${tags('Offday | Winter Edit', 'Soft knits and warm layers. Delivery across Nepal.', live[0].photos[0], '')}\n<!--/tags-->`))
 
 const missing = Object.keys(SHOP).filter(k => !SHOP[k])
 for (const p of live) { const m = ['price', 'sizes'].filter(k => !p[k]); if (m.length) missing.push(`${label(p)}: ${m.join(', ')}`) }
