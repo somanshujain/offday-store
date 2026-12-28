@@ -17,10 +17,11 @@ let bag = cleanBag(load('offdayBag'), products)
 let saved = [].concat(load('offdaySaved')).filter(byId)
 let start = 0, area = ''
 
+const bagCount = () => bag.reduce((sum, t) => sum + t.qty, 0)
 function sync() {
   try { localStorage.offdayBag = JSON.stringify(bag); localStorage.offdaySaved = JSON.stringify(saved) } catch { /* private mode: the bag lasts for this visit */ }
   el('likes').textContent = saved.length
-  el('count').textContent = bag.reduce((sum, t) => sum + t.qty, 0)
+  el('count').textContent = bagCount()
 }
 
 /* Sending: copy the message, then let the link open the chat */
@@ -31,17 +32,48 @@ async function copy(text) {
   ;(document.querySelector('dialog[open]') || document.body).append(box); box.select()
   try { return document.execCommand('copy') } catch { return false } finally { box.remove() }
 }
-function chatButtons(text, plain, name = 'Copy message &amp; open Instagram') {
-  const wa = SHOP.whatsapp ? `<a class="cta" target="_blank" rel="noopener" href="${esc(whatsappLink(SHOP.whatsapp, text))}">Send on WhatsApp</a>` : ''
-  return wa + `<a class="cta ${wa || plain ? 'plain' : ''}" data-ig target="_blank" rel="noopener" href="${INSTAGRAM_CHAT}">${name}</a><p id="sent" aria-live="polite"></p>`
+// A link that opens the chat. Instagram can't be pre-filled, so the message is copied first.
+function chatLink(text, name, cls = '') {
+  return SHOP.whatsapp
+    ? `<a class="${cls}" target="_blank" rel="noopener" href="${esc(whatsappLink(SHOP.whatsapp, text))}">${name}</a>`
+    : `<a class="${cls}" data-copy="${esc(text)}" target="_blank" rel="noopener" href="${INSTAGRAM_CHAT}">${name}</a>`
 }
-function wireChat(box, text) {
-  box.querySelector('[data-ig]').onclick = async () => {
-    const done = await copy(text)
-    const sent = box.querySelector('#sent')
-    if (sent) sent.textContent = done ? 'Message copied. Paste it into the chat and send.' : 'Could not copy it for you. Write this in the chat: ' + text
-  }
+function chatButtons(text) {
+  const wa = SHOP.whatsapp ? chatLink(text, 'Send on WhatsApp', 'cta') : ''
+  return wa + `<a class="cta ${wa ? 'plain' : ''}" data-copy="${esc(text)}" target="_blank" rel="noopener" href="${INSTAGRAM_CHAT}">Copy message &amp; open Instagram</a><p id="sent" role="status"></p>`
 }
+const say = text => { const sent = panel.querySelector('#sent'); if (sent) sent.textContent = text }
+document.addEventListener('click', async e => {
+  const text = e.target.closest('[data-copy]')?.dataset.copy
+  if (text) say(await copy(text) ? 'Message copied. Paste it into the chat and send.' : 'Could not copy it for you. Write this in the chat: ' + text)
+})
+const ICONS = {
+  back: 'M15 5l-7 7 7 7', share: 'M12 15V4M8 7.5L12 3.5l4 4M7 11H5.5v9h13v-9H17',
+  bag: 'M5 8h14v12H5zM9 8V7a3 3 0 0 1 6 0v1', heart: 'M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20z',
+  truck: 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 18.5a1.5 1.5 0 1 0 0-.1M17 18.5a1.5 1.5 0 1 0 0-.1' }
+const icon = name => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`
+const sizeButtons = (p, picked) => sizesFor(p).map(s => {
+  const note = stockText(p, s)
+  return `<button data-size="${esc(s)}" ${leftOf(p, s) > 0 ? '' : 'disabled'} class="${s === picked ? 'selected' : ''}" aria-pressed="${s === picked}">${esc(s)}${note ? `<em>${note}</em>` : ''}</button>`
+}).join('')
+
+/* The phone's Back button closes what is open instead of leaving the shop */
+let ready = false, goingBack = false
+function enter() {
+  if (!ready || history.state?.shop) return
+  try { history.pushState({ shop: true }, '') } catch { /* opened as a file */ }
+}
+function leave() {
+  if (panel.open || stage.open || goingBack) return
+  if (history.state?.shop) { goingBack = true; history.back() } else setUrl('')
+}
+addEventListener('popstate', () => {
+  goingBack = false
+  if (history.state?.shop) return
+  if (stage.open) closeStage()
+  if (panel.open) panel.close()
+  setUrl('')
+})
 
 /* Rail: only pieces with a hanger picture; the grid below shows everything */
 const onRail = products.filter(p => p.hanger)
@@ -108,21 +140,22 @@ function spot(id) {
   stage.className = ''
   const colours = coloursOf(current)
   stage.innerHTML = `${LOGO}<button class="close" aria-label="Back to rail" onclick="returnPiece()">×</button><div class="hero">${hanger(current)}${colours.length > 1 ? '<div class="options">' + colours.map(c => `<button data-c="${c.id}" aria-label="${esc(c.color)}" onclick="switchTo('${c.id}')">${hanger(c)}</button>`).join('') + '</div>' : ''}</div><div class="controls"></div>`
-  stage.showModal(); stage.scrollTop = 0
+  enter(); stage.showModal(); stage.scrollTop = 0
   stageControls(); fly(false)
 }
 function stageControls() {
   const p = current
   stage.querySelector('.controls').innerHTML = `<h2>${esc(p.name)}</h2><p>${esc([p.color, priceText(p)].filter(Boolean).join(' · '))}</p>` +
-    (p.soldOut ? '' : `<small>${p.sizes?.length ? 'Size' : 'Your usual size · we confirm stock'}</small><div class="row">${sizesFor(p).map(s => `<button aria-pressed="${s === chosen}" class="${s === chosen ? 'selected' : ''}" onclick="choose('${esc(s)}')">${esc(s)}</button>`).join('')}</div><button class="cta" id="quick" onclick="quickAdd()">Add to bag</button>`) +
+    (p.soldOut ? '' : `<small>${knowsSizes(p) ? 'Size' : 'Your usual size · we confirm stock'}</small><div class="row">${sizeButtons(p, chosen)}</div><button class="cta" id="quick" onclick="quickAdd()">Add to bag</button>`) +
     `<div class="strip">${strip(viewsOf(p))}</div><button onclick="openPhoto()">See all photos &amp; details</button>`
+  stage.querySelectorAll('[data-size]').forEach(b => { b.onclick = () => choose(b.dataset.size) })
   stage.querySelectorAll('.strip button').forEach((b, k) => { b.onclick = () => openPhoto(k) })
   stage.querySelectorAll('.options button').forEach(b => b.classList.toggle('active', b.dataset.c === p.id))
 }
 function choose(size) { chosen = size; stageControls(); stage.querySelector('.controls .selected').focus() }
 function switchTo(id) {
   current = byId(id)
-  if (!sizesFor(current).includes(chosen)) chosen = ''
+  if (!inStock(current).includes(chosen)) chosen = ''
   if (!current.hanger) { openPhoto(); return }
   const img = stage.querySelector('.hero>.garment img')
   img.dataset.full = current.hanger; img.src = smallOf(current.hanger); img.alt = label(current)
@@ -130,43 +163,46 @@ function switchTo(id) {
 }
 function closeStage() { stage.close(); stage.inert = false; if (source) source.style.visibility = '' }
 function openPhoto(first) { closeStage(); detail(current.id, chosen, first) }
-function quickAdd() { if (!chosen) { el('quick').textContent = 'Choose a size first'; return } closeStage(); add(current.id, chosen) }
+function quickAdd() { if (!chosen) { el('quick').textContent = 'Choose a size first'; return } closeStage(); putInBag(current.id, chosen); openBag() }
 async function returnPiece() {
   if (stage.className) return
   stage.className = 'leaving'; stage.inert = true
   await fly(true).finished.catch(() => {})
-  closeStage()
+  closeStage(); leave()
 }
 stage.oncancel = e => { e.preventDefault(); returnPiece() }
 stage.onclick = e => { if (e.target === stage) returnPiece() }
 
 /* Side panel */
-function setUrl(id) { try { history.replaceState(null, '', id ? '?p=' + id : location.pathname) } catch { /* opened as a file */ } }
+function setUrl(id) { try { history.replaceState(history.state, '', id ? '?p=' + id : location.pathname) } catch { /* opened as a file */ } }
 function show(title, html) {
-  panel.innerHTML = `<div class="row">${LOGO}<small>${title}</small><button class="close" aria-label="Close" onclick="panel.close()">×</button></div>${html}`
-  setUrl('')
+  panel.className = title ? '' : 'product'
+  panel.innerHTML = (title ? `<div class="row">${LOGO}<small>${title}</small><button class="close" aria-label="Close" onclick="panel.close()">×</button></div>` : '') + html
+  enter(); setUrl('')
   if (!panel.open) panel.showModal()
   panel.scrollTop = 0
 }
-panel.onclose = () => setUrl('')
+panel.onclose = leave
 panel.onclick = e => { if (e.target === panel && e.clientX < panel.getBoundingClientRect().left) panel.close() }
-function goHome() { panel.close(); closeStage(); start = 0; render(); scrollTo(0, 0) }
+function goHome() { panel.close(); closeStage(); leave(); start = 0; render(); scrollTo(0, 0) }
 
 function openSaved() {
   show('Saved', saved.map(id => { const p = byId(id); return `<div class="row item"><img ${thumb(p.photos[0])} alt=""><button onclick="detail('${id}')">${esc(label(p))}</button><button onclick="toggleSaved('${id}');openSaved()">Remove</button></div>` }).join('') || '<p>Tap a heart on the rail to save a piece here.</p>')
 }
-function add(id, size) {
+function putInBag(id, size) {
+  const had = bag.find(t => t.id === id && t.size === size)?.qty || 0
+  if (had >= leftOf(byId(id), size)) return
   bag = bag.some(t => t.id === id && t.size === size)
     ? bag.map(t => t.id === id && t.size === size ? { ...t, qty: t.qty + 1 } : t)
     : [...bag, { id, size, qty: 1 }]
-  sync(); openBag()
+  sync()
 }
 function adjust(n, d) {
-  bag = bag.map((t, k) => k === n ? { ...t, qty: t.qty + d } : t).filter(t => t.qty > 0)
+  bag = bag.map((t, k) => k === n ? { ...t, qty: Math.min(t.qty + d, leftOf(byId(t.id), t.size)) } : t).filter(t => t.qty > 0)
   const top = panel.scrollTop
   sync(); openBag()
   panel.scrollTop = top
-  panel.querySelectorAll('.item')[n]?.querySelectorAll('button')[d < 0 ? 0 : 1].focus({ preventScroll: true })
+  panel.querySelectorAll('.item')[n]?.querySelectorAll('[aria-label]')[d < 0 ? 0 : 1].focus({ preventScroll: true })
 }
 
 function openBag() {
@@ -174,17 +210,17 @@ function openBag() {
   const total = bagTotal(bag, products)
   show('Bag', bag.map((t, n) => {
     const p = byId(t.id)
-    return `<div class="row item"><img ${thumb(p.photos[0])} alt=""><div>${esc(label(p))}<br>${p.sizes?.length ? 'Size' : 'Usual size'} ${esc(t.size)}<div><button aria-label="Remove one" onclick="adjust(${n},-1)">−</button>${t.qty}<button aria-label="Add one" onclick="adjust(${n},1)">+</button></div></div>${p.price ? money(p.price * t.qty) : 'Ask for price'}</div>`
+    return `<div class="row item"><img ${thumb(p.photos[0])} alt=""><div><button class="name" onclick="detail('${p.id}','${esc(t.size)}')">${esc(label(p))}</button><br>${knowsSizes(p) ? 'Size' : 'Usual size'} ${esc(t.size)}<div><button aria-label="Remove one" onclick="adjust(${n},-1)">−</button>${t.qty}<button aria-label="Add one" onclick="adjust(${n},1)">+</button></div></div>${p.price ? money(p.price * t.qty) : 'Ask for price'}</div>`
   }).join('') + `<div class="row"><span>${total ? 'Total before delivery' : 'Total'}</span><b>${total ? money(total) : 'We confirm it in chat'}</b></div>${factLines()}
   <label>Delivery district (optional)<input id="district" maxlength="60" placeholder="e.g. Lalitpur"></label>
-  <label>Your message<textarea readonly id="message"></textarea></label><div id="chat"></div><p>You don't pay here. We confirm everything with you first.</p>`)
+  <label>Your message<textarea readonly id="message"></textarea></label><div id="chat"></div><p>You don't pay here. We confirm price and stock with you before you order.</p>`)
   const field = panel.querySelector('#district'), box = panel.querySelector('#chat')
   field.value = area
   const update = () => {
     area = field.value
     const text = bagMessage(bag, products, area)
     panel.querySelector('#message').value = text
-    box.innerHTML = chatButtons(text); wireChat(box, text)
+    box.innerHTML = chatButtons(text)
   }
   field.oninput = update; update()
 }
@@ -193,54 +229,94 @@ const factLines = () => [['Delivery', SHOP.delivery], ['Payment', SHOP.payment]]
 /* Every picture of a piece: the main picture, then the real photo, mannequin, close-ups and the untouched photo */
 function viewsOf(p) {
   const is = kind => p.photos.filter(src => src.includes(kind))
-  const styled = is('-styled').map(src => ({ src, name: 'Styled', hint: p.photos.length > 1 ? 'Styled picture from our Instagram. See the real photo next' : 'Styled picture from our Instagram. Ask us for a real photo' }))
-  const studio = is('-studio').map((src, k) => ({ src, name: k ? 'Real photo ' + (k + 1) : 'Real photo', hint: 'Our own photo on a clean background' }))
-  const plain = p.photos.filter(src => !/-(styled|studio)/.test(src)).map(src => ({ src, name: 'Original', hint: 'Our own photo, exactly as taken' }))
-  const mannequin = p.mannequin ? [{ src: p.mannequin, name: 'Mannequin', hint: 'Mannequin picture made with AI to show the shape. Check the real photos' }] : []
-  const closeups = Object.entries(p.closeups || {}).map(([name, src]) => ({ src, name, hint: 'From our own photo' }))
+  const styled = is('-styled').map(src => ({ src, name: 'Styled', tag: p.photos.length > 1 ? 'Styled picture · real photo next' : 'Styled picture · ask us for a real one' }))
+  const studio = is('-studio').map((src, k) => ({ src, name: k ? 'Real photo ' + (k + 1) : 'Real photo' }))
+  const plain = p.photos.filter(src => !/-(styled|studio)/.test(src)).map(src => ({ src, name: 'Original', tag: 'Original photo' }))
+  const mannequin = p.mannequin ? [{ src: p.mannequin, name: 'Mannequin', tag: 'Mannequin made with AI' }] : []
+  const closeups = Object.entries(p.closeups || {}).map(([name, src]) => ({ src, name }))
   const all = [...styled, ...studio.slice(0, 1), ...mannequin, ...closeups, ...studio.slice(1), ...plain]
   return [...all.filter(v => v.src === p.photos[0]), ...all.filter(v => v.src !== p.photos[0])]
 }
 const strip = views => views.map(v => `<button aria-label="${esc(v.name)}"><img loading="lazy" ${thumb(v.src)} alt="">${esc(v.name)}</button>`).join('')
 
-/* Product details */
-function detail(id, size = '', first = 0) {
-  const p = byId(id), colours = coloursOf(p)
-  const views = viewsOf(p)
-  const chest = stockedChest(p)
-  let picked = size
-  show('Winter edit', `<button id="inspect" aria-label="Zoom photo" aria-pressed="false"><img alt="${esc(label(p))}"></button><div id="hint" aria-live="polite"></div>
-  ${views.length > 1 ? '<div class="strip">' + strip(views) + '</div>' : ''}
-  <h2>${esc(p.name)}</h2><div class="row"><span>${esc(p.color)}</span><b>${priceText(p)}</b></div>
-  ${colours.length > 1 ? '<div class="row" id="colors">' + colours.map(c => `<button class="${c.id === id ? 'selected' : ''}" aria-pressed="${c.id === id}">${esc(c.color)}</button>`).join('') + '</div>' : ''}
-  <p>${esc(p.text)}</p>
-  ${p.soldOut ? '' : `<small>${p.sizes?.length ? 'Size' : 'Your usual size · we confirm stock'}</small><div class="row" id="choices">${sizesFor(p).map(s => `<button>${esc(s)}</button>`).join('')}</div>`}
-  ${chest ? `<details><summary>Compare with a piece you own</summary><p>Lay it flat and measure across the chest, armpit to armpit.</p><label>Width in cm<input id="cm" type="number" min="1" inputmode="decimal"></label><output id="fit"></output></details>` : ''}
-  ${p.soldOut ? '' : `<button class="cta ${p.price ? '' : 'plain'}" id="put">Add to bag</button>`}<div id="chat"></div>${factLines()}
-  <div class="row"><button id="save"></button><button id="share">Share this piece</button></div>`)
-  setUrl(id)
-  const get = k => panel.querySelector(k), zoom = get('#inspect'), img = zoom.firstElementChild
-  const pick = (box, n) => get(box)?.querySelectorAll('button').forEach((b, k) => { b.classList.toggle('selected', k === n); b.setAttribute('aria-pressed', k === n) })
-  const click = (box, fn) => get(box)?.querySelectorAll('button').forEach((b, k) => { b.onclick = () => fn(k) })
-  const view = n => {
-    zoom.classList.remove('magnify'); zoom.setAttribute('aria-pressed', 'false')
-    img.src = views[n].src; img.alt = `${label(p)}, ${views[n].name}`; pick('.strip', n)
-    get('#hint').textContent = views[n].hint + ' · Tap to zoom'
-  }
-  const ask = () => { const text = askMessage(p, picked); get('#chat').innerHTML = chatButtons(text, p.price && !p.soldOut, p.price || p.soldOut ? undefined : 'Ask price on Instagram'); wireChat(get('#chat'), text) }
-  const setSize = n => { picked = sizesFor(p)[n] || ''; pick('#choices', n); if (get('#put')) get('#put').textContent = 'Add to bag'; ask() }
-  const saveText = () => { get('#save').textContent = saved.includes(id) ? '♥ Saved' : '♡ Save' }
-  click('.strip', view); click('#colors', k => detail(colours[k].id, sizesFor(colours[k]).includes(picked) ? picked : '')); click('#choices', setSize)
-  if (get('#put')) get('#put').onclick = () => { if (picked) add(id, picked); else get('#put').textContent = 'Choose a size first' }
-  if (get('#cm')) get('#cm').oninput = e => { get('#fit').textContent = +e.target.value > 0 ? closestSize(chest, +e.target.value) : '' }
-  get('#save').onclick = () => { toggleSaved(id); saveText() }
-  get('#share').onclick = () => share(p, get('#share'))
-  wireZoom(zoom, img); view(first); saveText(); setSize(sizesFor(p).indexOf(size))
+/* Product page */
+const photoSlides = (p, views) => views.map((v, k) => `<button class="slide" aria-label="Zoom: ${esc(label(p))}, ${esc(v.name)}" aria-pressed="false"><img ${k ? 'loading="lazy"' : ''} src="${esc(v.src)}" alt="${esc(label(p))}, ${esc(v.name)}"></button>`).join('')
+const swatches = (p, colours) => colours.map(c => `<button data-c="${c.id}" aria-label="${esc(c.color)}" aria-pressed="${c === p}">${c.swatch ? `<i style="background:${esc(c.swatch)}"></i>` : esc(c.color)}</button>`).join('')
+function sizeSection(p, chest) {
+  if (p.soldOut) return ''
+  const help = chest ? '<button id="guide">Size guide</button>' : chatLink(askMessage(p, '', "I'm not sure of my size. Can you help?"), 'Not sure? Ask us')
+  return `<div class="line" id="sizes"><span>Size: <b id="picked"></b></span>${help}</div><div class="sizes">${sizeButtons(p, '')}</div>
+  ${knowsSizes(p) ? '' : '<p class="quiet">Pick your usual size. We confirm stock in chat.</p>'}
+  ${chest ? `<details><summary>Size guide</summary><p>Chest width, laid flat: ${Object.entries(chest).map(([s, cm]) => `${esc(s)} ${cm} cm`).join(', ')}.</p><label>Measure a piece you own, armpit to armpit, in cm<input id="cm" type="number" min="1" inputmode="decimal"></label><output id="fit"></output></details>` : ''}`
 }
-async function share(p, button) {
+function productHtml(p, views, chest) {
+  const facts = [SHOP.delivery && 'Delivery: ' + SHOP.delivery, SHOP.payment].filter(Boolean)
+  return `<div class="top"><button aria-label="Back to shop" onclick="panel.close()">${icon('back')}</button><span></span><button id="share" aria-label="Share this piece">${icon('share')}</button><button aria-label="Open bag" onclick="openBag()">${icon('bag')}<b class="badge"></b></button></div>
+  <div class="gallery"><div class="slides">${photoSlides(p, views)}</div><span class="tag" id="tag"></span><span class="tag" id="counter"></span></div>
+  <div class="body">${views.length > 1 ? `<div class="strip">${strip(views)}</div>` : ''}
+  <div class="line title"><h2>${esc(p.name)}</h2>${p.price || p.soldOut ? `<b>${priceText(p)}</b>` : chatLink(askMessage(p, ''), 'Ask for price', 'ask')}</div>
+  <p class="quiet">${esc(p.text)}</p>
+  <div class="line"><span>Colour: <b>${esc(p.color)}</b></span><span class="swatches">${swatches(p, coloursOf(p))}</span></div>
+  ${sizeSection(p, chest)}
+  ${facts.length ? `<div class="fact">${icon('truck')}<span>${facts.map(esc).join('<br>')}</span></div>` : ''}</div>
+  <div class="bar"><p id="sent" role="status"></p><button id="save">${icon('heart')}</button>${p.soldOut ? chatLink(askMessage(p, ''), 'Ask when it is back', 'cta') : '<button class="cta" id="put">Add to bag</button>'}</div>`
+}
+function wireGallery(views, first) {
+  const box = panel.querySelector('.slides'), thumbs = [...panel.querySelectorAll('.strip button')]
+  let shown = -1
+  const mark = () => {
+    const n = Math.min(views.length - 1, Math.round(box.scrollLeft / box.clientWidth) || 0)
+    if (n === shown) return
+    shown = n
+    box.querySelectorAll('.magnify').forEach(b => { b.classList.remove('magnify'); b.setAttribute('aria-pressed', 'false') })
+    panel.querySelector('#counter').textContent = `${n + 1} / ${views.length}`
+    panel.querySelector('#tag').textContent = views[n].tag || views[n].name
+    thumbs.forEach((b, k) => { b.classList.toggle('selected', k === n); b.setAttribute('aria-pressed', k === n) })
+  }
+  const go = (n, behavior) => box.scrollTo({ left: n * box.clientWidth, behavior })
+  box.onscroll = mark
+  thumbs.forEach((b, k) => { b.onclick = () => go(k, reducedMotion() ? 'instant' : 'smooth') })
+  box.querySelectorAll('.slide').forEach(b => wireZoom(b, b.firstElementChild))
+  go(first, 'instant'); mark()
+}
+function detail(id, size = '', first = 0) {
+  const p = byId(id), views = viewsOf(p), chest = stockedChest(p)
+  let picked = '', added = false
+  show('', productHtml(p, views, chest))
+  setUrl(id)
+  const get = k => panel.querySelector(k), all = k => [...panel.querySelectorAll(k)], put = get('#put')
+  const badge = () => { get('.badge').textContent = bagCount() || '' }
+  const setSize = s => {
+    picked = s; added = false; say('')
+    if (!put) return
+    get('#picked').textContent = s; put.textContent = 'Add to bag'
+    all('[data-size]').forEach(b => { b.classList.toggle('selected', b.dataset.size === s); b.setAttribute('aria-pressed', b.dataset.size === s) })
+  }
+  const heart = () => { const on = saved.includes(id); get('#save').setAttribute('aria-pressed', on); get('#save').setAttribute('aria-label', on ? 'Saved. Tap to remove' : 'Save this piece') }
+  all('[data-size]').forEach(b => { b.onclick = () => setSize(b.dataset.size) })
+  all('[data-c]').forEach(b => { b.onclick = () => {
+    if (b.dataset.c === id) return
+    const top = panel.scrollTop
+    detail(b.dataset.c, picked)
+    panel.scrollTop = top; panel.querySelector(`[data-c="${b.dataset.c}"]`).focus({ preventScroll: true })
+  } })
+  if (put) put.onclick = () => {
+    if (added) { openBag(); return }
+    if (!picked) { get('#sizes').scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'instant' : 'smooth' }); say('Choose a size first'); return }
+    putInBag(id, picked); added = true; badge(); put.textContent = 'View bag'; say(`Size ${picked} is in your bag`)
+  }
+  if (chest) {
+    get('#guide').onclick = () => { const box = get('details'); box.open = true; box.scrollIntoView({ block: 'center' }) }
+    get('#cm').oninput = e => { get('#fit').textContent = +e.target.value > 0 ? closestSize(chest, +e.target.value) : '' }
+  }
+  get('#save').onclick = () => { toggleSaved(id); heart() }
+  get('#share').onclick = () => share(p)
+  badge(); heart(); wireGallery(views, first); setSize(inStock(p).includes(size) ? size : '')
+}
+async function share(p) {
   const url = new URL(`p/${p.id}.html`, location.href).href
   if (isPhone() && navigator.share) { navigator.share({ title: label(p), url }).catch(() => {}); return }
-  button.textContent = await copy(url) ? 'Link copied' : url
+  say(await copy(url) ? 'Link copied' : url)
 }
 function wireZoom(zoom, img) {
   let dragged = false
@@ -258,3 +334,4 @@ el('facts').innerHTML = factLines()
 render()
 const linked = new URLSearchParams(location.search).get('p')
 if (byId(linked)) detail(linked)
+ready = true
