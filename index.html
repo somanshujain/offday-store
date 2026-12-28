@@ -15,7 +15,7 @@
 <meta property="og:url" content="https://somanshujain.github.io/offday-store/">
 <!--/tags-->
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23281e20'/><text x='16' y='23' font-family='Georgia' font-size='21' font-weight='bold' text-anchor='middle' fill='%23f7f6ef'>O</text></svg>">
-<link rel="stylesheet" href="style.css?v=997247ca">
+<link rel="stylesheet" href="style.css?v=9fcd2bfc">
 </head>
 <body>
 <header>
@@ -28,11 +28,18 @@
 <div id="position" aria-live="polite"></div>
 <p class="note">Hanger pictures are made with AI. Tap a piece to see its real photos.</p>
 <aside><h2>All pieces</h2><small>Styled pictures · Tap a piece for its real photos</small><div id="grid"></div></aside>
-<aside id="how"><h2>How to order</h2><ol><li>Pick a piece and your size.</li><li>Tap the order button. It writes the message for you.</li><li>Send it to us. We confirm price, stock and delivery in the chat.</li></ol><div id="facts"></div></aside>
+<aside id="how"><h2>How to order</h2><ol><li>Pick a piece and your size.</li><li>Tap Send on Instagram. We write and copy the message for you.</li><li>Paste it into our chat and send. We confirm price, stock and delivery in the chat.</li></ol><div id="facts"></div></aside>
 <footer><a href="https://www.instagram.com/off_day.store/">@off_day.store</a><span>Delivery across Nepal</span></footer>
 <dialog id="stage" aria-label="Quick shop"></dialog>
 <dialog id="panel" aria-label="Offday shop"></dialog>
+<dialog id="send" aria-labelledby="sendTitle">
+  <div class="row"><h2 id="sendTitle">Send us this message</h2><button class="close" aria-label="Close" onclick="el('send').close()">×</button></div>
+  <textarea id="letter" readonly rows="6" aria-label="Your message"></textarea>
+  <div class="row"><p id="copied" role="status"></p><button id="copy">Copy again</button></div>
+  <a class="cta" target="_blank" rel="noopener" href="https://ig.me/m/off_day.store">Open Instagram chat</a>
+  <p class="quiet">Paste it into the chat and send. If the chat doesn't open, message <b>@off_day.store</b> on Instagram.</p>
+</dialog>
 <noscript>Please turn on JavaScript, or message us on Instagram: @off_day.store</noscript>
-<script src="shop.js?v=1374e89f"></script><script src="order.js?v=15d17791"></script><script src="app.js?v=5a599ca1"></script>
+<script src="shop.js?v=1374e89f"></script><script src="order.js?v=15d17791"></script><script src="app.js?v=77c048a7"></script>
 </body>
 </html>

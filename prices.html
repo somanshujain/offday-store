@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Your prices | Offday</title>
+<link rel="stylesheet" href="style.css?v=9fcd2bfc">
+</head>
+<body>
+<main id="sheet" style="display:block;width:auto">
+  <h1>Your prices</h1>
+  <p>Type what you know and leave the rest blank. Even three prices help. This page saves as you type, and nothing changes in the shop until you paste the message at the bottom into the chat with Claude.</p>
+  <p id="done" role="status"></p>
+  <div id="pieces"></div>
+  <article>
+    <label>Delivery charge (optional)<input name="delivery" maxlength="120" placeholder="e.g. valley Rs __, outside Rs __"></label><br>
+    <label>WhatsApp number, if shoppers may use it (optional)<input name="whatsapp" inputmode="tel" maxlength="20"></label><br>
+    <label>Anything else (optional)<input name="note" maxlength="300" placeholder="e.g. a colour that costs more"></label>
+  </article>
+  <article>
+    <label>Your message<textarea id="message" readonly rows="8"></textarea></label>
+    <button class="cta" id="copy">Copy my prices</button><p id="copied" role="status"></p>
+  </article>
+</main>
+<script src="shop.js?v=1374e89f"></script><script src="order.js?v=15d17791"></script><script src="prices.js?v=7656691e"></script>
+</body>
+</html>

@@ -34,8 +34,9 @@ const html = read('index.html'), marked = /<!--tags-->[\s\S]*?<!--\/tags-->/
 if (!marked.test(html)) throw new Error('index.html lost its <!--tags--> markers')
 // Each release gets a new address for its files, so phones never mix an old copy with a new one.
 const version = f => createHash('sha1').update(read(f).replace(/\r/g, '')).digest('hex').slice(0, 8)
-const fresh = html.replace(/(src|href)="(style\.css|shop\.js|order\.js|app\.js)(\?v=\w+)?"/g, (_, a, f) => `${a}="${f}?v=${version(f)}"`)
-writeFileSync(at('index.html'), fresh.replace(marked, () => `<!--tags-->\n${tags('Offday | Winter Edit', 'Soft knits and warm layers. Delivery across Nepal.', live[0].photos[0], '')}\n<!--/tags-->`))
+const fresh = page => page.replace(/(src|href)="(style\.css|shop\.js|order\.js|app\.js|prices\.js)(\?v=\w+)?"/g, (_, a, f) => `${a}="${f}?v=${version(f)}"`)
+writeFileSync(at('prices.html'), fresh(read('prices.html')))
+writeFileSync(at('index.html'), fresh(html).replace(marked, () => `<!--tags-->\n${tags('Offday | Winter Edit', 'Soft knits and warm layers. Delivery across Nepal.', live[0].photos[0], '')}\n<!--/tags-->`))
 
 const missing = Object.keys(SHOP).filter(k => !SHOP[k])
 for (const p of live) { const m = ['price', 'sizes'].filter(k => !p[k]); if (m.length) missing.push(`${label(p)}: ${m.join(', ')}`) }

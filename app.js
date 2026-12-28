@@ -10,7 +10,6 @@ const coloursOf = p => p.group ? products.filter(x => x.group === p.group) : [p]
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const isPhone = () => matchMedia('(max-width:760px)').matches
 const LOGO = '<button class="home" aria-label="OFFDAY home" onclick="goHome()"><strong>OFFDAY<sup>®</sup></strong></button>'
-const INSTAGRAM_CHAT = 'https://ig.me/m/off_day.store'
 
 function load(key) { try { return JSON.parse(localStorage[key] || '[]') } catch { return [] } }
 let bag = cleanBag(load('offdayBag'), products)
@@ -32,21 +31,32 @@ async function copy(text) {
   ;(document.querySelector('dialog[open]') || document.body).append(box); box.select()
   try { return document.execCommand('copy') } catch { return false } finally { box.remove() }
 }
-// A link that opens the chat. Instagram can't be pre-filled, so the message is copied first.
+// WhatsApp fills the message in by itself. Instagram can't, so that button opens the send steps.
+const sendButton = (text, name, cls = '') => `<button class="${cls}" data-send="${esc(text)}">${name}</button>`
 function chatLink(text, name, cls = '') {
-  return SHOP.whatsapp
-    ? `<a class="${cls}" target="_blank" rel="noopener" href="${esc(whatsappLink(SHOP.whatsapp, text))}">${name}</a>`
-    : `<a class="${cls}" data-copy="${esc(text)}" target="_blank" rel="noopener" href="${INSTAGRAM_CHAT}">${name}</a>`
+  return SHOP.whatsapp ? `<a class="${cls}" target="_blank" rel="noopener" href="${esc(whatsappLink(SHOP.whatsapp, text))}">${name}</a>` : sendButton(text, name, cls)
 }
-function chatButtons(text) {
-  const wa = SHOP.whatsapp ? chatLink(text, 'Send on WhatsApp', 'cta') : ''
-  return wa + `<a class="cta ${wa ? 'plain' : ''}" data-copy="${esc(text)}" target="_blank" rel="noopener" href="${INSTAGRAM_CHAT}">Copy message &amp; open Instagram</a><p id="sent" role="status"></p>`
-}
+const chatButtons = text => (SHOP.whatsapp ? chatLink(text, 'Send on WhatsApp', 'cta') : '') + sendButton(text, 'Send on Instagram', SHOP.whatsapp ? 'cta plain' : 'cta')
 const say = text => { const sent = panel.querySelector('#sent'); if (sent) sent.textContent = text }
-document.addEventListener('click', async e => {
-  const text = e.target.closest('[data-copy]')?.dataset.copy
-  if (text) say(await copy(text) ? 'Message copied. Paste it into the chat and send.' : 'Could not copy it for you. Write this in the chat: ' + text)
-})
+
+const sheet = el('send'), letter = el('letter')
+let sending = false // true while the send steps have their own Back step
+async function copyLetter() {
+  const copied = await copy(letter.value)
+  el('copied').textContent = copied ? '✓ Message copied' : 'Your phone blocked copying. Press and hold the message, then tap Copy.'
+  el('copied').classList.toggle('failed', !copied)
+  if (!copied) { letter.focus(); letter.setSelectionRange(0, letter.value.length) }
+}
+function openSend(text) {
+  letter.value = text; el('copied').textContent = ''
+  try { history.pushState({ shop: true }, ''); sending = true } catch { /* opened as a file */ }
+  sheet.showModal()
+  copyLetter()
+}
+el('copy').onclick = copyLetter
+sheet.onclick = e => { if (e.target === sheet) sheet.close() }
+sheet.onclose = () => { if (sending) history.back() }
+document.addEventListener('click', e => { const button = e.target.closest('[data-send]'); if (button) openSend(button.dataset.send) })
 const ICONS = {
   back: 'M15 5l-7 7 7 7', share: 'M12 15V4M8 7.5L12 3.5l4 4M7 11H5.5v9h13v-9H17',
   bag: 'M5 8h14v12H5zM9 8V7a3 3 0 0 1 6 0v1', heart: 'M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20z',
@@ -69,6 +79,7 @@ function leave() {
 }
 addEventListener('popstate', () => {
   goingBack = false
+  if (sending) { sending = false; sheet.close(); return }
   if (history.state?.shop) return
   if (stage.open) closeStage()
   if (panel.open) panel.close()
@@ -212,15 +223,12 @@ function openBag() {
     const p = byId(t.id)
     return `<div class="row item"><img ${thumb(p.photos[0])} alt=""><div><button class="name" onclick="detail('${p.id}','${esc(t.size)}')">${esc(label(p))}</button><br>${knowsSizes(p) ? 'Size' : 'Usual size'} ${esc(t.size)}<div><button aria-label="Remove one" onclick="adjust(${n},-1)">−</button>${t.qty}<button aria-label="Add one" onclick="adjust(${n},1)">+</button></div></div>${p.price ? money(p.price * t.qty) : 'Ask for price'}</div>`
   }).join('') + `<div class="row"><span>${total ? 'Total before delivery' : 'Total'}</span><b>${total ? money(total) : 'We confirm it in chat'}</b></div>${factLines()}
-  <label>Delivery district (optional)<input id="district" maxlength="60" placeholder="e.g. Lalitpur"></label>
-  <label>Your message<textarea readonly id="message"></textarea></label><div id="chat"></div><p>You don't pay here. We confirm price and stock with you before you order.</p>`)
+  <label>Delivery district (optional)<input id="district" maxlength="60" placeholder="e.g. Lalitpur"></label><div id="chat"></div><p>You don't pay here. We confirm price and stock with you before you order.</p>`)
   const field = panel.querySelector('#district'), box = panel.querySelector('#chat')
   field.value = area
   const update = () => {
     area = field.value
-    const text = bagMessage(bag, products, area)
-    panel.querySelector('#message').value = text
-    box.innerHTML = chatButtons(text)
+    box.innerHTML = chatButtons(bagMessage(bag, products, area))
   }
   field.oninput = update; update()
 }
