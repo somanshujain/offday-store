@@ -3,6 +3,9 @@ const byId = id => products.find(p => p.id === id)
 const el = id => document.getElementById(id)
 const stage = el('stage'), panel = el('panel'), rail = el('rail')
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
+const thumb = src => `src="${esc(smallOf(src))}" data-full="${esc(src)}"`
+// No light copy yet? Show the full picture instead.
+document.addEventListener('error', e => { const full = e.target.dataset?.full; if (full) { delete e.target.dataset.full; e.target.src = full } }, true)
 const coloursOf = p => p.group ? products.filter(x => x.group === p.group) : [p]
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 const isPhone = () => matchMedia('(max-width:760px)').matches
@@ -22,11 +25,15 @@ function sync() {
 
 /* Sending: copy the message, then let the link open the chat */
 async function copy(text) {
-  try { await navigator.clipboard.writeText(text); return true } catch { return false }
+  try { await navigator.clipboard.writeText(text); return true } catch { /* some in-app browsers block it: try the old way */ }
+  const box = document.createElement('textarea')
+  box.value = text; box.readOnly = true; box.style.cssText = 'position:fixed;opacity:0'
+  ;(document.querySelector('dialog[open]') || document.body).append(box); box.select()
+  try { return document.execCommand('copy') } catch { return false } finally { box.remove() }
 }
-function chatButtons(text, plain) {
+function chatButtons(text, plain, name = 'Copy message &amp; open Instagram') {
   const wa = SHOP.whatsapp ? `<a class="cta" target="_blank" rel="noopener" href="${esc(whatsappLink(SHOP.whatsapp, text))}">Send on WhatsApp</a>` : ''
-  return wa + `<a class="cta ${wa || plain ? 'plain' : ''}" data-ig target="_blank" rel="noopener" href="${INSTAGRAM_CHAT}">Copy message &amp; open Instagram</a><p id="sent" aria-live="polite"></p>`
+  return wa + `<a class="cta ${wa || plain ? 'plain' : ''}" data-ig target="_blank" rel="noopener" href="${INSTAGRAM_CHAT}">${name}</a><p id="sent" aria-live="polite"></p>`
 }
 function wireChat(box, text) {
   box.querySelector('[data-ig]').onclick = async () => {
@@ -38,7 +45,7 @@ function wireChat(box, text) {
 
 /* Rail: only pieces with a hanger picture; the grid below shows everything */
 const onRail = products.filter(p => p.hanger)
-const hanger = p => `<span class="garment${p.hanger ? '' : ' photo'}"><img src="${esc(p.hanger || p.photos[0])}" alt="${esc(label(p))}"></span>`
+const hanger = p => `<span class="garment${p.hanger ? '' : ' photo'}"><img ${thumb(p.hanger || p.photos[0])} alt="${esc(label(p))}"></span>`
 function positionText() {
   const n = onRail.length
   el('position').textContent = n > 2 ? `Showing ${start + 1} and ${(start + 1) % n + 1} of ${n} · Swipe` : ''
@@ -107,7 +114,7 @@ function spot(id) {
 function stageControls() {
   const p = current
   stage.querySelector('.controls').innerHTML = `<h2>${esc(p.name)}</h2><p>${esc([p.color, priceText(p)].filter(Boolean).join(' · '))}</p>` +
-    (p.soldOut ? '' : `<small>${p.sizes?.length ? 'Size' : 'Your usual size'}</small><div class="row">${sizesFor(p).map(s => `<button aria-pressed="${s === chosen}" class="${s === chosen ? 'selected' : ''}" onclick="choose('${esc(s)}')">${esc(s)}</button>`).join('')}</div><button class="cta" id="quick" onclick="quickAdd()">Add to bag</button>`) +
+    (p.soldOut ? '' : `<small>${p.sizes?.length ? 'Size' : 'Your usual size · we confirm stock'}</small><div class="row">${sizesFor(p).map(s => `<button aria-pressed="${s === chosen}" class="${s === chosen ? 'selected' : ''}" onclick="choose('${esc(s)}')">${esc(s)}</button>`).join('')}</div><button class="cta" id="quick" onclick="quickAdd()">Add to bag</button>`) +
     `<div class="strip">${strip(viewsOf(p))}</div><button onclick="openPhoto()">See all photos &amp; details</button>`
   stage.querySelectorAll('.strip button').forEach((b, k) => { b.onclick = () => openPhoto(k) })
   stage.querySelectorAll('.options button').forEach(b => b.classList.toggle('active', b.dataset.c === p.id))
@@ -118,7 +125,7 @@ function switchTo(id) {
   if (!sizesFor(current).includes(chosen)) chosen = ''
   if (!current.hanger) { openPhoto(); return }
   const img = stage.querySelector('.hero>.garment img')
-  img.src = current.hanger; img.alt = label(current)
+  img.dataset.full = current.hanger; img.src = smallOf(current.hanger); img.alt = label(current)
   stageControls()
 }
 function closeStage() { stage.close(); stage.inert = false; if (source) source.style.visibility = '' }
@@ -146,7 +153,7 @@ panel.onclick = e => { if (e.target === panel && e.clientX < panel.getBoundingCl
 function goHome() { panel.close(); closeStage(); start = 0; render(); scrollTo(0, 0) }
 
 function openSaved() {
-  show('Saved', saved.map(id => { const p = byId(id); return `<div class="row item"><img src="${esc(p.photos[0])}" alt=""><button onclick="detail('${id}')">${esc(label(p))}</button><button onclick="toggleSaved('${id}');openSaved()">Remove</button></div>` }).join('') || '<p>Tap a heart on the rail to save a piece here.</p>')
+  show('Saved', saved.map(id => { const p = byId(id); return `<div class="row item"><img ${thumb(p.photos[0])} alt=""><button onclick="detail('${id}')">${esc(label(p))}</button><button onclick="toggleSaved('${id}');openSaved()">Remove</button></div>` }).join('') || '<p>Tap a heart on the rail to save a piece here.</p>')
 }
 function add(id, size) {
   bag = bag.some(t => t.id === id && t.size === size)
@@ -167,7 +174,7 @@ function openBag() {
   const total = bagTotal(bag, products)
   show('Bag', bag.map((t, n) => {
     const p = byId(t.id)
-    return `<div class="row item"><img src="${esc(p.photos[0])}" alt=""><div>${esc(label(p))}<br>${p.sizes?.length ? 'Size' : 'Usual size'} ${esc(t.size)}<div><button aria-label="Remove one" onclick="adjust(${n},-1)">−</button>${t.qty}<button aria-label="Add one" onclick="adjust(${n},1)">+</button></div></div>${p.price ? money(p.price * t.qty) : 'Ask for price'}</div>`
+    return `<div class="row item"><img ${thumb(p.photos[0])} alt=""><div>${esc(label(p))}<br>${p.sizes?.length ? 'Size' : 'Usual size'} ${esc(t.size)}<div><button aria-label="Remove one" onclick="adjust(${n},-1)">−</button>${t.qty}<button aria-label="Add one" onclick="adjust(${n},1)">+</button></div></div>${p.price ? money(p.price * t.qty) : 'Ask for price'}</div>`
   }).join('') + `<div class="row"><span>${total ? 'Total before delivery' : 'Total'}</span><b>${total ? money(total) : 'We confirm it in chat'}</b></div>${factLines()}
   <label>Delivery district (optional)<input id="district" maxlength="60" placeholder="e.g. Lalitpur"></label>
   <label>Your message<textarea readonly id="message"></textarea></label><div id="chat"></div><p>You don't pay here. We confirm everything with you first.</p>`)
@@ -183,16 +190,18 @@ function openBag() {
 }
 const factLines = () => [['Delivery', SHOP.delivery], ['Payment', SHOP.payment]].filter(f => f[1]).map(f => `<p><b>${f[0]}:</b> ${esc(f[1])}</p>`).join('')
 
-/* Every picture of a piece: front, mannequin, close-ups, then the untouched photo */
+/* Every picture of a piece: the main picture, then the real photo, mannequin, close-ups and the untouched photo */
 function viewsOf(p) {
-  const real = p.photos.map((src, k) => ({ src, name: k ? 'Photo ' + (k + 1) : 'Front', hint: 'Our own photo on a clean background' }))
-  const studio = real.filter(v => v.src.includes('-studio'))
-  const plain = p.photos.filter(src => !src.includes('-studio')).map(src => ({ src, name: 'Original', hint: 'Our own photo, exactly as taken' }))
+  const is = kind => p.photos.filter(src => src.includes(kind))
+  const styled = is('-styled').map(src => ({ src, name: 'Styled', hint: 'Styled picture from our Instagram. See the real photo next' }))
+  const studio = is('-studio').map((src, k) => ({ src, name: k ? 'Real photo ' + (k + 1) : 'Real photo', hint: 'Our own photo on a clean background' }))
+  const plain = p.photos.filter(src => !/-(styled|studio)/.test(src)).map(src => ({ src, name: 'Original', hint: 'Our own photo, exactly as taken' }))
   const mannequin = p.mannequin ? [{ src: p.mannequin, name: 'Mannequin', hint: 'Mannequin picture made with AI to show the shape. Check the real photos' }] : []
   const closeups = Object.entries(p.closeups || {}).map(([name, src]) => ({ src, name, hint: 'From our own photo' }))
-  return [...studio.slice(0, 1), ...mannequin, ...closeups, ...studio.slice(1), ...plain]
+  const all = [...styled, ...studio.slice(0, 1), ...mannequin, ...closeups, ...studio.slice(1), ...plain]
+  return [...all.filter(v => v.src === p.photos[0]), ...all.filter(v => v.src !== p.photos[0])]
 }
-const strip = views => views.map(v => `<button aria-label="${esc(v.name)}"><img src="${esc(v.src)}" alt="">${esc(v.name)}</button>`).join('')
+const strip = views => views.map(v => `<button aria-label="${esc(v.name)}"><img loading="lazy" ${thumb(v.src)} alt="">${esc(v.name)}</button>`).join('')
 
 /* Product details */
 function detail(id, size = '', first = 0) {
@@ -205,9 +214,9 @@ function detail(id, size = '', first = 0) {
   <h2>${esc(p.name)}</h2><div class="row"><span>${esc(p.color)}</span><b>${priceText(p)}</b></div>
   ${colours.length > 1 ? '<div class="row" id="colors">' + colours.map(c => `<button class="${c.id === id ? 'selected' : ''}" aria-pressed="${c.id === id}">${esc(c.color)}</button>`).join('') + '</div>' : ''}
   <p>${esc(p.text)}</p>
-  ${p.soldOut ? '' : `<small>${p.sizes?.length ? 'Size' : 'Your usual size'}</small><div class="row" id="choices">${sizesFor(p).map(s => `<button>${esc(s)}</button>`).join('')}</div>`}
+  ${p.soldOut ? '' : `<small>${p.sizes?.length ? 'Size' : 'Your usual size · we confirm stock'}</small><div class="row" id="choices">${sizesFor(p).map(s => `<button>${esc(s)}</button>`).join('')}</div>`}
   ${chest ? `<details><summary>Compare with a piece you own</summary><p>Lay it flat and measure across the chest, armpit to armpit.</p><label>Width in cm<input id="cm" type="number" min="1" inputmode="decimal"></label><output id="fit"></output></details>` : ''}
-  ${p.soldOut ? '' : '<button class="cta" id="put">Add to bag</button>'}<div id="chat"></div>${factLines()}
+  ${p.soldOut ? '' : `<button class="cta ${p.price ? '' : 'plain'}" id="put">Add to bag</button>`}<div id="chat"></div>${factLines()}
   <div class="row"><button id="save"></button><button id="share">Share this piece</button></div>`)
   setUrl(id)
   const get = k => panel.querySelector(k), zoom = get('#inspect'), img = zoom.firstElementChild
@@ -218,7 +227,7 @@ function detail(id, size = '', first = 0) {
     img.src = views[n].src; img.alt = `${label(p)}, ${views[n].name}`; pick('.strip', n)
     get('#hint').textContent = views[n].hint + ' · Tap to zoom'
   }
-  const ask = () => { const text = askMessage(p, picked); get('#chat').innerHTML = chatButtons(text, !p.soldOut); wireChat(get('#chat'), text) }
+  const ask = () => { const text = askMessage(p, picked); get('#chat').innerHTML = chatButtons(text, p.price && !p.soldOut, p.price || p.soldOut ? undefined : 'Ask price on Instagram'); wireChat(get('#chat'), text) }
   const setSize = n => { picked = sizesFor(p)[n] || ''; pick('#choices', n); if (get('#put')) get('#put').textContent = 'Add to bag'; ask() }
   const saveText = () => { get('#save').textContent = saved.includes(id) ? '♥ Saved' : '♡ Save' }
   click('.strip', view); click('#colors', k => detail(colours[k].id, sizesFor(colours[k]).includes(picked) ? picked : '')); click('#choices', setSize)
@@ -244,7 +253,7 @@ function wireZoom(zoom, img) {
   zoom.onpointermove = e => { if (zoom.classList.contains('magnify') && e.buttons) { dragged = true; point(e) } }
 }
 
-el('grid').innerHTML = products.map(p => `<button onclick="detail('${p.id}')"><span><img loading="lazy" src="${esc(p.photos[0])}" alt=""></span><h3>${esc(label(p))}</h3><p>${priceText(p)}</p></button>`).join('')
+el('grid').innerHTML = products.map(p => `<button onclick="detail('${p.id}')"><span><img loading="lazy" ${thumb(p.photos[0])} alt=""></span><h3>${esc(label(p))}</h3><p>${priceText(p)}</p></button>`).join('')
 el('facts').innerHTML = factLines()
 render()
 const linked = new URLSearchParams(location.search).get('p')

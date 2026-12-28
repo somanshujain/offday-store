@@ -4,6 +4,8 @@ const visibleProducts = list => list.filter(p => p.show && p.photos.length)
 const label = p => p.color ? p.name + ' / ' + p.color : p.name
 const money = n => 'NPR ' + n.toLocaleString('en-US')
 const priceText = p => p.soldOut ? 'Sold out' : p.price ? money(p.price) : 'Ask for price'
+// Light copy for lists, made by small.py
+const smallOf = src => src.replace('img/', 'img/s/').replace(/\.jpg$/, '.webp')
 const sizesFor = p => p.sizes?.length ? p.sizes : USUAL_SIZES
 
 // Drops anything saved earlier that is broken, hidden, sold out or no longer in that size.
@@ -33,7 +35,7 @@ function bagMessage(bag, list, area) {
 
 function askMessage(p, size) {
   const need = p.soldOut ? 'Will it be back in stock?' : p.price ? 'Is it available?' : 'Is it available, and what is the price?'
-  return 'Hi Offday, I like the ' + label(p) + (size ? ' (' + (p.sizes?.length ? 'size ' : 'usual size ') + size + ')' : '') + '. ' + need
+  return 'Hi Offday, I like the ' + label(p) + (size ? ' (' + (p.sizes?.length ? 'size ' : 'usual size ') + size + ')' : '') + '. ' + need + (SHOP.siteUrl ? '\n' + SHOP.siteUrl + '/p/' + p.id + '.html' : '')
 }
 
 const whatsappLink = (number, text) => 'https://wa.me/' + number.replace(/\D/g, '') + '?text=' + encodeURIComponent(text)
