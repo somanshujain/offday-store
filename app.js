@@ -223,7 +223,7 @@ function openBag() {
     const p = byId(t.id)
     return `<div class="row item"><img ${thumb(p.photos[0])} alt=""><div><button class="name" onclick="detail('${p.id}','${esc(t.size)}')">${esc(label(p))}</button><br>${knowsSizes(p) ? 'Size' : 'Usual size'} ${esc(t.size)}<div><button aria-label="Remove one" onclick="adjust(${n},-1)">−</button>${t.qty}<button aria-label="Add one" onclick="adjust(${n},1)">+</button></div></div>${p.price ? money(p.price * t.qty) : 'Ask for price'}</div>`
   }).join('') + `<div class="row"><span>${total ? 'Total before delivery' : 'Total'}</span><b>${total ? money(total) : 'We confirm it in chat'}</b></div>${factLines()}
-  <label>Delivery district (optional)<input id="district" maxlength="60" placeholder="e.g. Lalitpur"></label><div id="chat"></div><p>You don't pay here. We confirm price and stock with you before you order.</p>`)
+  <label>Delivery district (optional)<input id="district" maxlength="60" placeholder="e.g. Lalitpur"></label><div id="chat"></div><p>You don't pay here. We confirm stock and the delivery charge before you order.</p>`)
   const field = panel.querySelector('#district'), box = panel.querySelector('#chat')
   field.value = area
   const update = () => {
